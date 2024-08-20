@@ -400,6 +400,8 @@ opt_type(sql_connect_timeout) ->
     econf:timeout(second);
 opt_type(sql_database) ->
     econf:binary();
+opt_type(sql_global_pool) ->
+    econf:bool();
 opt_type(sql_keepalive_interval) ->
     econf:timeout(second);
 opt_type(sql_password) ->
@@ -692,6 +694,7 @@ options() ->
      {sql_type, odbc},
      {sql_connect_timeout, timer:seconds(5)},
      {sql_database, undefined},
+     {sql_global_pool, false},
      {sql_keepalive_interval, undefined},
      {sql_password, <<"">>},
      {sql_odbc_driver, <<"libtdsodbc.so">>}, % default is FreeTDS driver

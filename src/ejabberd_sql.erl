@@ -320,16 +320,21 @@ decode_term(Bin) ->
 	    erlang:error(badarg)
     end.
 
--spec sqlite_db(binary()) -> atom().
+-spec sqlite_db(binary() | global) -> atom().
+sqlite_db(global) ->
+    ejabbed_sqlite_global;
 sqlite_db(Host) ->
     list_to_atom("ejabberd_sqlite_" ++ binary_to_list(Host)).
 
--spec sqlite_file(binary()) -> string().
+-spec sqlite_file(binary() | global) -> string().
 sqlite_file(Host) ->
+    HostL = case Host of
+		global -> "global";
+		_-> binary_to_list(Host)
+	    end,
     case ejabberd_option:sql_database(Host) of
 	undefined ->
-	    Path = ["sqlite", atom_to_list(node()),
-		    binary_to_list(Host), "ejabberd.db"],
+	    Path = ["sqlite", atom_to_list(node()), HostL, "ejabberd.db"],
 	    case file:get_cwd() of
 		{ok, Cwd} ->
 		    filename:join([Cwd|Path]);
@@ -346,12 +351,18 @@ use_new_schema() ->
     ejabberd_option:new_sql_schema().
 
 -spec get_worker(binary()) -> atom().
-get_worker(Host) ->
+get_worker(Host0) ->
+    Host = case ejabberd_option:sql_global_pool() of
+	       true -> global;
+	       _ -> Host0
+	   end,
     PoolSize = ejabberd_option:sql_pool_size(Host),
     I = p1_rand:round_robin(PoolSize) + 1,
     binary_to_existing_atom(get_worker_name(Host, I), utf8).
 
--spec get_worker_name(binary(), pos_integer()) -> binary().
+-spec get_worker_name(binary() | global, pos_integer()) -> binary().
+get_worker_name(global, I) ->
+    <<"ejabberd_sql_global_", (integer_to_binary(I))/binary>>;
 get_worker_name(Host, I) ->
     <<"ejabberd_sql_", Host/binary, $_, (integer_to_binary(I))/binary>>.
 

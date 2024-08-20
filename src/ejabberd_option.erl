@@ -146,6 +146,7 @@
 -export([sql_connect_timeout/0, sql_connect_timeout/1]).
 -export([sql_database/0, sql_database/1]).
 -export([sql_flags/0, sql_flags/1]).
+-export([sql_global_pool/0, sql_global_pool/1]).
 -export([sql_keepalive_interval/0, sql_keepalive_interval/1]).
 -export([sql_odbc_driver/0, sql_odbc_driver/1]).
 -export([sql_password/0, sql_password/1]).
@@ -989,6 +990,13 @@ sql_flags() ->
 -spec sql_flags(global | binary()) -> ['mysql_alternative_upsert'].
 sql_flags(Host) ->
     ejabberd_config:get_option({sql_flags, Host}).
+
+-spec sql_global_pool() -> boolean().
+sql_global_pool() ->
+    sql_global_pool(global).
+-spec sql_global_pool(global | binary()) -> boolean().
+sql_global_pool(Host) ->
+    ejabberd_config:get_option({sql_global_pool, Host}).
 
 -spec sql_keepalive_interval() -> 'undefined' | pos_integer().
 sql_keepalive_interval() ->

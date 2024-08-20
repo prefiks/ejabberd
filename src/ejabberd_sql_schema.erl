@@ -35,8 +35,12 @@
 -include("ejabberd_sql_pt.hrl").
 -include("ejabberd_ctl.hrl").
 
-start(Host) ->
-    case should_update_schema(Host) of
+start(Host0) ->
+    Host = case Host0 of
+               global -> <<"global">>;
+               _ -> Host0
+           end,
+    case should_update_schema(Host0) of
         true ->
             case table_exists(Host, <<"schema_version">>) of
                 true ->

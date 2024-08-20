@@ -33,11 +33,15 @@
 
 -include("logger.hrl").
 
-start(Host) ->
+start(Host0) ->
+    Host = case ejabberd_option:sql_global_pool() of
+	       true -> global;
+	       _ -> Host0
+	   end,
     case is_started(Host) of
 	true -> ok;
 	false ->
-	    case lists:member(Host, ejabberd_option:hosts()) of
+	    case Host == global orelse lists:member(Host, ejabberd_option:hosts()) of
 		false ->
 		    ?WARNING_MSG("Rejecting start of sql worker for unknown host: ~ts", [Host]),
 		    {error, invalid_host};
@@ -71,12 +75,17 @@ start(Host) ->
     end.
 
 stop(Host) ->
-    Proc = gen_mod:get_module_proc(Host, ?MODULE),
-    case supervisor:terminate_child(ejabberd_db_sup, Proc) of
-	ok -> supervisor:delete_child(ejabberd_db_sup, Proc);
-	Err -> Err
+    case ejabberd_option:sql_global_pool() of
+	true ->
+	    ok;
+	_ ->
+	    Proc = gen_mod:get_module_proc(Host, ?MODULE),
+	    case supervisor:terminate_child(ejabberd_db_sup, Proc) of
+		ok -> supervisor:delete_child(ejabberd_db_sup, Proc);
+		Err ->
+		    Err
+	    end
     end.
-
 
 start_link() ->
     supervisor:start_link({local, ?MODULE}, ?MODULE, []).
@@ -112,9 +121,14 @@ init([Host]) ->
 
 -spec config_reloaded() -> ok.
 config_reloaded() ->
-    lists:foreach(fun reload/1, ejabberd_option:hosts()).
+    case ejabberd_option:sql_global_pool() of
+	true ->
+	    reload(global);
+	_ ->
+	    lists:foreach(fun reload/1, ejabberd_option:hosts())
+    end.
 
--spec reload(binary()) -> ok.
+-spec reload(binary() | global) -> ok.
 reload(Host) ->
     case is_started(Host) of
 	true ->
@@ -140,9 +154,14 @@ reload(Host) ->
 
 -spec is_started(binary()) -> boolean().
 is_started(Host) ->
-    whereis(gen_mod:get_module_proc(Host, ?MODULE)) /= undefined.
+    case ejabberd_option:sql_global_pool() of
+	true ->
+	    whereis(gen_mod:get_module_proc(global, ?MODULE)) /= undefined;
+	_ ->
+	    whereis(gen_mod:get_module_proc(Host, ?MODULE)) /= undefined
+    end.
 
--spec get_pool_size(atom(), binary()) -> pos_integer().
+-spec get_pool_size(atom(), binary() | binary) -> pos_integer().
 get_pool_size(SQLType, Host) ->
     PoolSize = ejabberd_option:sql_pool_size(Host),
     if PoolSize > 1 andalso SQLType == sqlite ->
